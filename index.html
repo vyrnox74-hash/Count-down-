@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta property="og:type" content="website">
+<meta property="og:title" content="🔴 LIVE countdown to 2027 🎆">
+<meta property="og:description" content="Tap to see the time left until midnight. Stay for the fireworks!">
+<meta property="og:url" content="https://USERNAME.github.io/countdown/">
+<meta property="og:image" content="https://USERNAME.github.io/countdown/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Countdown to 2027</title>
+<meta name="claude:search" content="A live New Year countdown to midnight, shown in each viewer's own local time. Large hours, minutes and seconds on a night-blue screen, changing to a Happy New Year greeting at midnight.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;--bg:#17124a;--ink:#fff6df;--gold:#ffc94d;color-scheme:dark;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'Bricolage Grotesque',system-ui,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center}
+main{padding:24px;width:100%}
+h1{font-size:clamp(1.3rem,6vw,2rem);font-weight:500;margin:0 0 24px}
+.unit{display:block;margin:4px 0}
+.unit b{display:block;font-size:min(34vw,20vh);line-height:1;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.unit span{font-size:1rem}
+#done{font-size:clamp(3rem,17vw,8rem);font-weight:800;line-height:1.05;color:var(--gold)}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#snd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));font:inherit;padding:12px 20px;border:0;border-radius:99px;background:var(--ink);color:var(--bg);white-space:nowrap;z-index:2}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<button id="snd">🔊 Tap to turn on sound</button>
+<main>
+<h1 id="title">2027 begins in</h1>
+<div id="clock" role="timer">
+<div class="unit"><b id="h">00</b><span>hours</span></div>
+<div class="unit"><b id="m">00</b><span>minutes</span></div>
+<div class="unit"><b id="s">00</b><span>seconds</span></div>
+</div>
+<div id="done" hidden>Happy New Year! 🎆</div>
+</main>
+<script>
+// Add ?test to the link to preview midnight in 10 seconds
+const target = location.search.includes('test') ? new Date(Date.now() + 10000) : new Date(2027, 0, 1);
+let started = false, ac, out, noise;
+const $ = id => document.getElementById(id);
+$('snd').onclick = () => {
+  const A = window.AudioContext || window.webkitAudioContext;
+  if (!A) return;
+  ac = ac || new A(); ac.resume();
+  if (!out) {
+    out = ac.createDynamicsCompressor(); out.connect(ac.destination);
+    noise = ac.createBuffer(1, ac.sampleRate * 1.5, ac.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  }
+  boom(.4);
+  $('snd').textContent = '🔊 Sound on. Keep this page open';
+};
+function boom(vol){
+  if (!ac) return;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noise; f.type = 'lowpass'; f.frequency.value = 700 + Math.random() * 1800; g.gain.value = vol;
+  s.connect(f); f.connect(g); g.connect(out); s.start();
+}
+const c = $('fx'), x = c.getContext('2d');
+let bits = [];
+function size(){ c.width = innerWidth; c.height = innerHeight; }
+size(); addEventListener('resize', size);
+function burst(){
+  const bx = c.width * (.1 + Math.random() * .8), by = c.height * (.1 + Math.random() * .5), hue = Math.random() * 360;
+  for (let i = 0; i < 90; i++) {
+    const a = Math.random() * 6.283, v = Math.random() * 6 + 1;
+    bits.push({x: bx, y: by, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, hue});
+  }
+  boom(1.5);
+}
+function draw(){
+  x.clearRect(0, 0, c.width, c.height);
+  bits = bits.filter(b => (b.life -= .012) > 0);
+  for (const b of bits) {
+    b.x += b.vx; b.y += b.vy; b.vx *= .98; b.vy = b.vy * .98 + .05;
+    x.fillStyle = `hsla(${b.hue},100%,65%,${b.life})`;
+    x.beginPath(); x.arc(b.x, b.y, 3, 0, 6.283); x.fill();
+  }
+  requestAnimationFrame(draw);
+}
+function show(){
+  draw(); burst();
+  const t = setInterval(burst, 450);
+  setTimeout(() => clearInterval(t), 60000);
+}
+const pad = n => String(n).padStart(2, '0');
+function tick(){
+  const left = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+  $('h').textContent = pad(Math.floor(left / 3600));
+  $('m').textContent = pad(Math.floor(left % 3600 / 60));
+  $('s').textContent = pad(left % 60);
+  $('clock').hidden = $('title').hidden = left === 0;
+  $('done').hidden = left !== 0;
+  if (left === 0 && !started) { started = true; show(); }
+}
+tick();
+setInterval(tick, 250);
+</script>
+</body>
+</html>
